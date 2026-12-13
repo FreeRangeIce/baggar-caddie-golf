@@ -1,5 +1,5 @@
 /* Baggar Caddie's Golf service worker */
-var VERSION = 'bcg-v2';
+var VERSION = 'bcg-v3';
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'math.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png',
   'data/diamond-mountain.json', 'data/elevation-seed.json'];
 /* Public-domain USGS imagery (USDA NAIP / The National Map) only. */

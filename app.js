@@ -156,15 +156,15 @@
     var txt, cls;
     if (S.manualXY) { txt = 'Spot · Manual'; cls = 'neutral'; }
     else if (S.forceTee) { txt = 'Tee mode'; cls = 'tee'; }
-    else if (gpsUsable() && origin().kind === 'tee') { txt = 'Tee · GPS far'; cls = 'neutral'; }
+    else if (gpsUsable() && origin().kind === 'tee') { txt = 'Off course'; cls = 'neutral'; g.dataset.aria = 'Off course, measuring from the tee'; }
     else if (st === 'live') { txt = 'GPS ±' + accYd + ' yd'; cls = 'live'; }
     else if (st === 'poor') { txt = 'WEAK ±' + accYd + ' yd'; cls = 'warn'; }
     else if (st === 'stale') { txt = 'GPS stale ' + age + 's'; cls = 'warn'; }
-    else if (st === 'acquiring') { txt = 'Locating · Tee'; cls = 'neutral'; }
-    else if (st === 'denied') { txt = 'No GPS · Tee'; cls = 'bad'; }
-    else { txt = 'GPS off · Tee'; cls = 'bad'; }
+    else if (st === 'acquiring') { txt = 'Locating…'; cls = 'neutral'; }
+    else if (st === 'denied') { txt = 'No GPS'; cls = 'bad'; }
+    else { txt = 'GPS off'; cls = 'bad'; }
     g.textContent = txt; g.className = 'pill pill-gps ' + cls;
-    g.setAttribute('aria-label', txt + '. GPS options');
+    g.setAttribute('aria-label', (g.dataset.aria || txt) + '. GPS options'); delete g.dataset.aria;
     $('rulesPill').hidden = !S.settings.rules;
   }
 
@@ -281,7 +281,7 @@
     return out;
   }
   function drawTiles(v, dpr, cw, ch) {
-    var P = S.course.P, corners = [[0, 0], [cw, 0], [0, ch], [cw, ch]].map(function (q) { return P.ll.apply(P, toW(v, q)); });
+    var P = S.course.P, m = Math.max(cw, ch) * 0.12, corners = [[-m, -m], [cw + m, -m], [-m, ch + m], [cw + m, ch + m]].map(function (q) { return P.ll.apply(P, toW(v, q)); });
     var lats = corners.map(function (c) { return c[0]; }), lons = corners.map(function (c) { return c[1]; });
     var tiles = tilesForBBox(Math.min.apply(null, lats), Math.min.apply(null, lons), Math.max.apply(null, lats), Math.max.apply(null, lons));
     var shown = 0;
@@ -298,8 +298,8 @@
   function naipFor(n) {
     if (S.naip[n]) return S.naip[n];
     var h = S.course.holes[n], P = S.course.P, pts = h.line.concat(h.green.ring), lls = pts.map(function (p) { return P.ll(p[0], p[1]); });
-    var pad = 0.0016, minlat = Math.min.apply(null, lls.map(function (l) { return l[0]; })) - pad, maxlat = Math.max.apply(null, lls.map(function (l) { return l[0]; })) + pad;
-    var minlon = Math.min.apply(null, lls.map(function (l) { return l[1]; })) - pad * 1.3, maxlon = Math.max.apply(null, lls.map(function (l) { return l[1]; })) + pad * 1.3;
+    var pad = 0.0024, minlat = Math.min.apply(null, lls.map(function (l) { return l[0]; })) - pad, maxlat = Math.max.apply(null, lls.map(function (l) { return l[0]; })) + pad;
+    var minlon = Math.min.apply(null, lls.map(function (l) { return l[1]; })) - pad * 1.5, maxlon = Math.max.apply(null, lls.map(function (l) { return l[1]; })) + pad * 1.5;
     var r5 = function (v) { return v.toFixed(5); };
     var wm = (maxlon - minlon) * P.mx, hm = (maxlat - minlat) * P.my, W = Math.min(1400, Math.round(wm / 0.75)), Hh = Math.round(W * hm / wm);
     if (Hh > 1400) { Hh = 1400; W = Math.round(Hh * wm / hm); }
@@ -327,11 +327,11 @@
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw / v.s; ctx.setLineDash(dash ? dash.map(function (x) { return x / v.s; }) : []); ctx.stroke(); ctx.setLineDash([]); }
   }
   function drawVectorBase(v, dpr, cw, ch) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#26361f'; ctx.fillRect(0, 0, cw, ch);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = '#10281c'; ctx.fillRect(0, 0, cw, ch);
     setT(v, dpr); var c = S.course;
-    fillPoly(c.boundary, '#35502c', null, 0, v);
-    c.fx.rough.forEach(function (p) { fillPoly(p, '#3f5f33', null, 0, v); });
-    c.fx.fairways.forEach(function (p) { fillPoly(p, '#5b8f45', null, 0, v); });
+    fillPoly(c.boundary, '#1f4a30', null, 0, v);
+    c.fx.rough.forEach(function (p) { fillPoly(p, '#2b5c38', null, 0, v); });
+    c.fx.fairways.forEach(function (p) { fillPoly(p, '#4f9a4b', null, 0, v); });
     c.fx.water.forEach(function (p) { fillPoly(p, '#1e5f99', '#7dd3fc', 1.5, v); });
     ctx.strokeStyle = '#60a5fa'; ctx.lineWidth = 2 / v.s;
     c.waterways.forEach(function (l) { ctx.beginPath(); ctx.moveTo(l[0][0], l[0][1]); l.forEach(function (p) { ctx.lineTo(p[0], p[1]); }); ctx.stroke(); });
@@ -363,7 +363,7 @@
     var tw = ctx.measureText(text).width, w = tw + 18, hgt = 28;
     x = Math.max(w / 2 + 4, Math.min(cw - w / 2 - 4, x)); y = Math.max(hgt / 2 + 4, Math.min(ch - hgt / 2 - 22, y));
     ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - hgt / 2, w, hgt, 14); else ctx.rect(x - w / 2, y - hgt / 2, w, hgt);
-    ctx.fillStyle = 'rgba(11,18,32,0.94)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = border || '#fff'; ctx.stroke();
+    ctx.fillStyle = 'rgba(11,31,22,0.94)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = border || '#fff'; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + 1);
     return [x, y, w, hgt];
   }
@@ -379,7 +379,7 @@
     h.line.forEach(function (p, i) { if (i > 0 && CM.projectOnLine(h.line, p).s > pr.s) pts.push(p); });
     if (S.layup) pts.push(S.layup);
     var narrow = cw < 420;
-    view = makeView(pts, theta, cw, ch, { t: 64, b: 56, l: narrow ? 56 : 80, r: narrow ? 56 : 80 });
+    view = makeView(pts, theta, cw, ch, { t: 72, b: 86, l: narrow ? 56 : 80, r: narrow ? 56 : 80 });
     var v = view;
     drawVectorBase(v, dpr, cw, ch);
     var ti = drawTiles(v, dpr, cw, ch);
@@ -408,7 +408,7 @@
       var lx = pillSide > 0 ? gS[0] + rp * Math.cos(a) - 6 - tw : gS[0] + rp * Math.cos(a) + 6;
       if (avoid && lx < avoid.x + avoid.w + 6 && lx + tw > avoid.x - 6 && ly + 11 > avoid.y - 6 && ly - 11 < avoid.y + avoid.h + 6) showLbl = false;
       if (showLbl && lx > 2 && lx + tw < cw - 2 && ly < ch - 30) {
-        ctx.fillStyle = 'rgba(11,18,32,0.9)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly - 11, tw, 22, 11); else ctx.rect(lx, ly - 11, tw, 22); ctx.fill();
+        ctx.fillStyle = 'rgba(11,31,22,0.9)'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly - 11, tw, 22, 11); else ctx.rect(lx, ly - 11, tw, 22); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(yd), lx + tw / 2, ly + 1);
       }
     });
@@ -416,8 +416,8 @@
     if (r.dog) {
       var cS = toS(v, r.dog.p);
       ctx.beginPath(); ctx.moveTo(cS[0], cS[1] - 9); ctx.lineTo(cS[0] + 9, cS[1]); ctx.lineTo(cS[0], cS[1] + 9); ctx.lineTo(cS[0] - 9, cS[1]); ctx.closePath();
-      ctx.fillStyle = '#a5b4fc'; ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
-      if (!S.layup) { sLine(oS, cS, 'rgba(165,180,252,0.95)', 2); sLine(cS, gS, 'rgba(165,180,252,0.95)', 2); }
+      ctx.fillStyle = '#D8B4FE'; ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 2; ctx.stroke();
+      if (!S.layup) { sLine(oS, cS, 'rgba(216,180,254,0.95)', 2); sLine(cS, gS, 'rgba(216,180,254,0.95)', 2); }
     }
     var pills = [];
     if (S.layup) {
@@ -431,7 +431,7 @@
       /* handle */
       ctx.beginPath(); ctx.arc(lS[0], lS[1], 22, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.stroke();
-      ctx.beginPath(); ctx.arc(lS[0], lS[1], 10, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0b1220'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(lS[0], lS[1], 10, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0B1F16'; ctx.stroke();
     } else {
       sLine(oS, gS, '#ffffff', 4);
       pills.push([(oS[0] + gS[0]) / 2, (oS[1] + gS[1]) / 2, r.fmb.middle + ' yd' + (r.club && !S.settings.rules ? ' · ' + r.club.name : ''), '#ffffff']);
@@ -442,7 +442,7 @@
       var off = pillSide; if (off > 0 && p[0] + w + 16 > cw) off = -1; if (off < 0 && p[0] - w - 16 < 0) off = 1;
       pillAt(p[0] + off * (w / 2 + 12), p[1], p[2], p[3], cw, ch);
     });
-    if (r.dog && !S.layup) { var cS2 = toS(v, r.dog.p); ctx.font = '800 15px sans-serif'; var cwid = ctx.measureText('Corner ' + r.dog.to_corner_yd).width + 18; pillAt(cS2[0] + (dogRight ? 1 : -1) * (cwid / 2 + 14), cS2[1], 'Corner ' + r.dog.to_corner_yd, '#a5b4fc', cw, ch); }
+    if (r.dog && !S.layup) { var cS2 = toS(v, r.dog.p); ctx.font = '800 15px sans-serif'; var cwid = ctx.measureText('Corner ' + r.dog.to_corner_yd).width + 18; pillAt(cS2[0] + (dogRight ? 1 : -1) * (cwid / 2 + 14), cS2[1], 'Corner ' + r.dog.to_corner_yd, '#D8B4FE', cw, ch); }
     dot(oS, 10, r.o.kind === 'gps' ? '#2563eb' : (r.o.kind === 'manual' ? '#f97316' : (TEE_COLORS[S.settings.tee] === '#ffffff' ? '#64748b' : TEE_COLORS[S.settings.tee])));
     dot(gS, 9, '#ef4444');
     drawNorth(v, cw);
@@ -452,7 +452,7 @@
     var cx = cw - 30, cy = 30, nx = -Math.sin(-v.theta), ny = -Math.cos(-v.theta);
     /* world north (0,1) on screen direction: (c, d) normalized */
     var dx = v.c, dy = v.d, n = Math.hypot(dx, dy); dx /= n; dy /= n;
-    ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fillStyle = 'rgba(11,18,32,0.9)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fillStyle = 'rgba(11,31,22,0.9)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
     var px = -dy, py = dx;
     ctx.beginPath(); ctx.moveTo(cx + dx * 14, cy + dy * 14); ctx.lineTo(cx + px * 6 - dx * 4, cy + py * 6 - dy * 4); ctx.lineTo(cx - px * 6 - dx * 4, cy - py * 6 - dy * 4); ctx.closePath();
     ctx.fillStyle = '#ef4444'; ctx.fill();
@@ -485,7 +485,7 @@
       var h = c.holes[n], sp = h.line.map(function (p) { return toS(v, p); });
       ctx.beginPath(); ctx.moveTo(sp[0][0], sp[0][1]); sp.forEach(function (p) { ctx.lineTo(p[0], p[1]); });
       ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 5; ctx.stroke();
-      ctx.strokeStyle = n === S.hole ? '#ffffff' : '#facc15'; ctx.lineWidth = n === S.hole ? 3.5 : 2.5; ctx.stroke();
+      ctx.strokeStyle = n === S.hole ? '#ffffff' : '#F5B82E'; ctx.lineWidth = n === S.hole ? 3.5 : 2.5; ctx.stroke();
       var g = toS(v, h.green.c); dot(g, 5, '#ec4899');
     });
     var R = cw < 420 ? 10.5 : 12.5;
@@ -496,8 +496,8 @@
       while (hits(pos) && tries < 8) { tries++; pos = [a[0] + u[0] * tries * (R + 2) * (tries % 2 ? -1 : 1) + u[1] * (tries % 2 ? R : -R), a[1] + u[1] * tries * (R + 2) * (tries % 2 ? -1 : 1) - u[0] * (tries % 2 ? R : -R)]; }
       ovBadges.push({ n: n, x: pos[0], y: pos[1] });
       ctx.beginPath(); ctx.arc(pos[0], pos[1], R, 0, Math.PI * 2);
-      ctx.fillStyle = n === S.hole ? '#ffffff' : 'rgba(11,18,32,0.95)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = n === S.hole ? '#0b1220' : '#facc15'; ctx.stroke();
-      ctx.fillStyle = n === S.hole ? '#0b1220' : '#fff'; ctx.font = '900 ' + (R > 11 ? 13 : 11) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), pos[0], pos[1] + 1);
+      ctx.fillStyle = n === S.hole ? '#ffffff' : 'rgba(11,31,22,0.95)'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = n === S.hole ? '#0B1F16' : '#F5B82E'; ctx.stroke();
+      ctx.fillStyle = n === S.hole ? '#0B1F16' : '#fff'; ctx.font = '900 ' + (R > 11 ? 13 : 11) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), pos[0], pos[1] + 1);
     });
     drawNorth(v, cw);
     renderBadges({ imagery: ti.shown > 0, failed: ti.failed === ti.total && ti.total > 0 });
@@ -515,8 +515,19 @@
     var b = $('banner'), html = '';
     if (S.view === 'hole' && S.ambiguous) html = '<span>Hole ' + S.ambiguous[0] + ' or ' + S.ambiguous[1] + '?</span><button class="btn btn-primary" data-pick="' + S.ambiguous[0] + '">Hole ' + S.ambiguous[0] + '</button><button class="btn btn-primary" data-pick="' + S.ambiguous[1] + '">Hole ' + S.ambiguous[1] + '</button>';
     else if (S.mode !== 'normal') html = '<span>' + ({ 'pin-green': 'Tap the center of the green', 'pin-tee': 'Tap the middle of the ' + S.settings.tee + ' tee box', 'place-me': 'Tap the map where your ball is' })[S.mode] + '</span><button class="btn btn-ghost" data-cancel="1" style="color:#111;border-color:#111">Cancel</button>';
-    else if (S.view === 'hole' && S.offCourse && gpsUsable() && !S.manualXY) html = '<span>Not on the course: measuring from the ' + S.settings.tee + ' tee.</span>';
     b.innerHTML = html; b.hidden = !html;
+    renderOffNote();
+  }
+  /* off-course note: one-line pill at the bottom of the map. Tap to dismiss; fades after 6 s; shows again only when the hole or tee changes */
+  var offKey = '', offTimer = 0;
+  function hideOffNote() { clearTimeout(offTimer); $('offnote').hidden = true; }
+  function renderOffNote() {
+    var n = $('offnote'), on = S.view === 'hole' && S.offCourse && gpsUsable() && !S.manualXY && !S.forceTee && S.mode === 'normal' && !S.ambiguous;
+    if (!on) { hideOffNote(); offKey = ''; return; }
+    var key = S.hole + ':' + S.settings.tee; if (key === offKey) return;
+    offKey = key; n.textContent = 'Off course · measuring from ' + S.settings.tee + ' tee';
+    n.setAttribute('aria-label', n.textContent + '. Tap to dismiss.'); n.hidden = false;
+    clearTimeout(offTimer); offTimer = setTimeout(hideOffNote, 6000);
   }
 
   /* ---------- main render ---------- */
@@ -820,7 +831,12 @@
     };
     rd.readAsText(f); self.value = '';
   });
+  $('offnote').addEventListener('click', hideOffNote);
   window.addEventListener('resize', scheduleRender);
+  window.addEventListener('orientationchange', function () { scheduleRender(); setTimeout(scheduleRender, 250); setTimeout(scheduleRender, 700); });
+  window.addEventListener('pageshow', scheduleRender);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleRender);
+  if (window.ResizeObserver) new ResizeObserver(scheduleRender).observe($('mapwrap'));
   window.addEventListener('online', function () { S.online = true; Object.keys(S.tiles).forEach(function (k) { if (S.tiles[k].err) delete S.tiles[k]; }); Object.keys(S.naip).forEach(function (k) { if (S.naip[k].err) delete S.naip[k]; }); render(); });
   window.addEventListener('offline', function () { S.online = false; render(); });
 
