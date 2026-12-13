@@ -38,13 +38,14 @@ button{font:inherit;color:inherit}
 .pill-gps.neutral{background:var(--surface2)}
 .pill-gps.tee{background:#0B1F16;border-color:#fff}
 .pill-rules{background:#fff;color:#0B1F16;border-color:#fff;cursor:default;min-height:32px;font-size:13px}
-.iconbtn{flex:0 0 auto;width:44px;height:44px;border-radius:22px;border:2px solid var(--line);background:var(--surface2);display:grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn{position:relative;flex:0 0 auto;width:44px;height:44px;border-radius:22px;border:2px solid var(--line);background:var(--surface2);display:grid;place-items:center;cursor:pointer;flex:none}
 .iconbtn svg{fill:#fff}
+.updot{position:absolute;top:5px;right:5px;width:11px;height:11px;border-radius:50%;background:var(--amber);border:2px solid var(--bg);pointer-events:none}
 
 /* map */
 .mapwrap{grid-area:map;position:relative;overflow:hidden;background:#10281c;touch-action:none}
 #map{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
-.map-tl{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none;max-width:calc(100% - 76px)}
+.map-tl{position:absolute;left:8px;top:58px;display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none;max-width:calc(100% - 76px)}
 .badges{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .lockbtn{pointer-events:auto;min-height:44px;display:inline-flex;align-items:center;gap:7px;padding:4px 12px;border-radius:22px;background:#fff;color:#0B1F16;border:2px solid var(--amber);font-weight:900;font-size:14px;line-height:1.1;text-align:left;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 .lockbtn svg{flex:none}
@@ -52,6 +53,7 @@ button{font:inherit;color:inherit}
 .badge-amber{background:var(--amber);color:#0B1F16}
 .badge-dark{background:rgba(11,31,22,.92);color:#fff;border-color:#fff}
 .badge-white{background:#fff;color:#0B1F16}
+.badge-rules{display:none}
 .banner{position:absolute;left:8px;right:8px;top:8px;z-index:3;background:#fff;color:#0B1F16;border-radius:12px;padding:10px 12px;
   font-weight:700;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 18px rgba(0,0,0,.45)}
 .banner .btn{min-height:44px}
@@ -146,6 +148,13 @@ table.sc tr.cur td{background:#1A3E2E}
 .clubrow input{min-height:44px;border-radius:10px;border:2px solid var(--line);background:#0B1F16;color:#fff;font-size:17px;font-weight:700;padding:0 10px;width:100%}
 .clubrow .def{font-size:11px;font-weight:900;background:var(--amber);color:#0B1F16;border-radius:4px;padding:0 4px;margin-left:4px}
 .toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);text-align:center;background:#fff;color:#0B1F16;font-weight:800;padding:10px 16px;border-radius:12px;z-index:40;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.verrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 12px;border-radius:12px;background:var(--surface2);border:2px solid var(--line)}
+.verinfo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.verinfo b{font-size:16px;color:#fff}
+.verinfo .vlabel{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--text2)}
+.verstat{font-size:14px;font-weight:700;color:var(--text2);line-height:1.25}
+.verstat.avail{color:var(--amber)}
+.verrow .btn{flex:0 0 auto;min-height:44px}
 .nudge{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 
 .railfoot{display:none}
@@ -201,4 +210,19 @@ table.sc tr.cur td{background:#1A3E2E}
   .pill{padding:0 8px;font-size:14px}
   .pill-hole{padding:3px 8px}
   .pill-hole .sub{font-size:12px}
+}
+
+/* Duo folded portrait: a translucent system pill floats over the top-right ~56px; keep all top-bar controls to its left */
+@media (min-width:360px) and (max-width:819px) and (orientation:portrait){
+  .topbar{gap:4px;padding-right:60px}
+  .pill{padding:0 10px;font-size:14px}
+  .pill-hole{padding:3px 10px}
+  .pill-hole .sub{font-size:12px}
+  .pill-tee .tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .pill-tee{padding:0 13px}
+}
+/* portrait phones: the top bar has no room for a 5th item, so the Rules Mode state shows as a map badge instead of the RULES pill */
+@media (max-width:819px) and (orientation:portrait){
+  .pill-rules{display:none}
+  .badge-rules{display:block}
 }

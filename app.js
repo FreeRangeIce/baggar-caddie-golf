@@ -2,6 +2,10 @@
 (function () {
   'use strict';
   var CM = window.CaddieMath, YD = CM.YD;
+  var APP_VERSION = 'v1.2', CACHE_NAME = 'bcg-v4';
+  /* a refresh load arrives as ?_r=<ts>; keep the address bar clean */
+  var CAME_FROM_REFRESH = false;
+  try { var u0 = new URL(location.href); if (u0.searchParams.has('_r')) { u0.searchParams.delete('_r'); history.replaceState(null, '', u0.pathname + u0.search + u0.hash); CAME_FROM_REFRESH = true; } } catch (e) {}
   var COURSE_URL = 'data/diamond-mountain.json', ELEV_URL = 'data/elevation-seed.json';
   var TILE_URL = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}';
   var NAIP_URL = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage';
@@ -159,7 +163,7 @@
     else if (gpsUsable() && origin().kind === 'tee') { txt = 'Off course'; cls = 'neutral'; g.dataset.aria = 'Off course, measuring from the tee'; }
     else if (st === 'live') { txt = 'GPS ±' + accYd + ' yd'; cls = 'live'; }
     else if (st === 'poor') { txt = 'WEAK ±' + accYd + ' yd'; cls = 'warn'; }
-    else if (st === 'stale') { txt = 'GPS stale ' + age + 's'; cls = 'warn'; }
+    else if (st === 'stale') { txt = age > 99 ? 'GPS stale' : 'GPS stale ' + age + 's'; cls = 'warn'; }
     else if (st === 'acquiring') { txt = 'Locating…'; cls = 'neutral'; }
     else if (st === 'denied') { txt = 'No GPS'; cls = 'bad'; }
     else { txt = 'GPS off'; cls = 'bad'; }
@@ -449,7 +453,7 @@
     renderBadges({ imagery: imagery, naip: naipOk, tilesShown: ti.shown, failed: ti.failed === ti.total && ti.total > 0 });
   }
   function drawNorth(v, cw) {
-    var cx = cw - 30, cy = 30, nx = -Math.sin(-v.theta), ny = -Math.cos(-v.theta);
+    var cx = 30, cy = 30, nx = -Math.sin(-v.theta), ny = -Math.cos(-v.theta);
     /* world north (0,1) on screen direction: (c, d) normalized */
     var dx = v.c, dy = v.d, n = Math.hypot(dx, dy); dx /= n; dy /= n;
     ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fillStyle = 'rgba(11,31,22,0.9)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
@@ -463,6 +467,7 @@
     if (S.view === 'overview') b.push('<span class="badge badge-dark">Overview · tap a hole</span>');
     else if (h.traced) b.push('<span class="badge badge-amber">TRACED HOLE' + (FLAGGED.indexOf(h.n) >= 0 ? ' · CHECK ROUTING' : '') + '</span>');
     if (h.overridden && S.view !== 'overview') b.push('<span class="badge badge-white">PIN-DROP EDIT</span>');
+    if (S.settings.rules) b.push('<span class="badge badge-white badge-rules">RULES MODE · Plays-Like hidden</span>');
     if (!info.imagery) b.push('<span class="badge badge-white">' + (!navigator.onLine ? 'OFFLINE · MAP VIEW' : (info.failed ? 'NO IMAGERY · MAP VIEW' : 'Loading imagery…')) + '</span>');
     if (S.mode !== 'normal') b.push('<span class="badge badge-white">' + ({ 'pin-green': 'Tap the green center', 'pin-tee': 'Tap the ' + S.settings.tee + ' tee', 'place-me': 'Tap where you are' })[S.mode] + '</span>');
     $('mapBadges').innerHTML = b.join('');
@@ -660,6 +665,69 @@
     return '<button class="toggle" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" data-toggle="' + id + '"><span><b>' + label + '</b>' + (sub ? '<br><small style="color:#e2e8f0">' + sub + '</small>' : '') + '</span><span class="sw" aria-hidden="true"></span></button>';
   }
   var RULES_COPY = 'Estimate (~1 yd per 3 ft elevation; ignores wind, club trajectory, and altitude). Turn off for Rules of Golf / handicap rounds (USGA Rule 4.3a).';
+  /* ---------- update version (service worker + iOS home-screen refresh) ---------- */
+  var UP = { reg: null, avail: false, busy: false, applying: false, msg: '', msgT: 0, hadController: false };
+  function upStatus() { return UP.busy ? 'Checking…' : (UP.msg || (!navigator.onLine ? 'Offline' : (UP.avail ? 'Update available' : 'Up to date'))); }
+  function updateRowHtml() {
+    return '<div class="verrow"><div class="verinfo"><span class="vlabel">Update version</span><b class="num">' + APP_VERSION + ' · ' + CACHE_NAME + '</b>' +
+      '<span class="verstat' + (UP.avail && !UP.busy ? ' avail' : '') + '" id="verStat" role="status">' + upStatus() + '</span></div>' +
+      '<button class="btn ' + (UP.avail ? 'btn-primary' : '') + '" id="updBtn" data-act="update-check"' + (UP.busy ? ' disabled' : '') + '>' + (UP.avail ? 'Update now' : 'Check for update') + '</button></div>';
+  }
+  function upRender() {
+    var d = $('updot'); if (d) d.hidden = !UP.avail;
+    var row = document.querySelector('#sheetBody .verrow');
+    if (curSheet === 'menu' && row) { var f = row.contains(document.activeElement) && document.activeElement.id; row.outerHTML = updateRowHtml(); if (f) { var n = $(f); if (n && !n.disabled) n.focus(); } }
+  }
+  function upMsg(m, ms) { UP.msg = m; clearTimeout(UP.msgT); UP.msgT = setTimeout(function () { UP.msg = ''; upRender(); }, ms || 6000); upRender(); }
+  function reloadNow() { if (UP.reloading) return; UP.reloading = true; try { var u = new URL(location.href); u.searchParams.set('_r', Date.now()); location.replace(u.toString()); } catch (e) { location.reload(); } }
+  function hardRefresh() {
+    /* clear the app-shell caches (imagery cache is kept so the map still works offline), then reload past every cache */
+    var done = function () { reloadNow(); };
+    if (!window.caches) return done();
+    caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('bcg-') === 0 && k.indexOf('bcg-imagery') !== 0; }).map(function (k) { return caches.delete(k); })); })
+      .then(function () { return UP.reg ? UP.reg.update().catch(function () {}) : null; }).then(done, done);
+  }
+  function applyWaiting(reg) {
+    UP.applying = true;
+    try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+    setTimeout(function () { if (!UP.reloading) hardRefresh(); }, 1500);
+  }
+  function checkUpdate() {
+    if (UP.busy) return;
+    if (!navigator.onLine) { upMsg('Offline — connect to check for updates'); return; }
+    UP.busy = true; UP.msg = ''; upRender();
+    var reg = UP.reg;
+    var p = reg ? reg.update().catch(function () {}) : Promise.resolve();
+    p.then(function () {
+      return new Promise(function (res) { var n = 0, iv = setInterval(function () { n++; if ((reg && reg.waiting) || !reg || !reg.installing || n > 12) { clearInterval(iv); res(); } }, 250); });
+    }).then(function () {
+      if (reg && reg.waiting) { UP.busy = false; upMsg('Updating…', 4000); return applyWaiting(reg); }
+      hardRefresh();
+    });
+  }
+  function watchReg(reg) {
+    UP.reg = reg;
+    if (reg.waiting && navigator.serviceWorker.controller) { UP.avail = true; UP.msg = ''; upRender(); }
+    reg.addEventListener('updatefound', function () {
+      var w = reg.installing; if (!w) return;
+      w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller) { UP.avail = true; UP.msg = ''; upRender(); } });
+    });
+  }
+  function initUpdates() {
+    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    UP.hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!UP.hadController) { UP.hadController = true; return; }
+      if (UP.applying) return reloadNow();
+      UP.avail = true; UP.msg = ''; upRender();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      watchReg(reg);
+      if (CAME_FROM_REFRESH && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ type: 'PRECACHE' });
+    }).catch(function () {});
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && UP.reg && navigator.onLine) UP.reg.update().catch(function () {}); });
+    window.addEventListener('online', upRender); window.addEventListener('offline', upRender);
+  }
   var SHEETS = {
     holes: function () {
       var c = S.course, cells = '';
@@ -687,7 +755,7 @@
     menu: function () {
       return { title: 'More', body: '<div class="row"><button class="btn" data-open="score">Scorecard &amp; round</button><button class="btn" data-open="clubs">Clubs &amp; setup</button></div>' +
         '<div class="row"><button class="btn" data-open="pin">Pin-Drop (refine hole)</button><button class="btn" data-open="info">Info &amp; credits</button></div>' +
-        toggleHtml('rules', 'Rules Mode (Hide Plays-Like)', S.settings.rules, 'Also hides club suggestions') + '<p>' + RULES_COPY + '</p>' };
+        toggleHtml('rules', 'Rules Mode (Hide Plays-Like)', S.settings.rules, 'Also hides club suggestions') + updateRowHtml() + '<p>' + RULES_COPY + '</p>' };
     },
     score: function () {
       var rd = S.round, par = rd ? rd.par : parArr(), sc = S.course.sc, tee = S.settings.tee, T = sc.tees && sc.tees[cap(tee)];
@@ -813,6 +881,7 @@
     }
     if (a === 'reset-round') { if (confirm('Clear all scores for the current round?')) { S.round = null; save('round', null); render(); refreshSheet(); } return; }
     if (a === 'backup') return download('caddie-backup-' + stamp() + '.json', { app: 'baggar-caddie-golf', version: 1, exported: new Date().toISOString(), clubs: S.clubs, pinOverrides: S.pinOverrides, round: S.round, rounds: S.rounds, settings: S.settings });
+    if (a === 'update-check') return checkUpdate();
     if (a === 'restore') { $('fileIn').click(); return; }
   }
   $('fileIn').addEventListener('change', function () {
@@ -862,6 +931,6 @@
       $('yardage').innerHTML = '<div style="grid-column:1/-1;text-align:center"><b>Course data didn’t load.</b><br><button class="btn btn-primary" onclick="location.reload()">Try again</button></div>';
     });
   }
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () {});
+  initUpdates();
   boot();
 })();
